@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orrery</title>
+<meta name="claude:search" content="Orrery is an interactive polyrhythm instrument drawn like a cyanotype star chart. Planets circle a sun on concentric rings, each lapping a whole number of times per cycle, and sound a synthesized note as they cross the meridian. You add rings, change beats, notes, scale, voice and cycle length, load presets and copy a share code. It resembles a pendulum wave, a polyrhythm visualizer or a generative music toy.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#163a8c;--deep:#0e2a6a;--ink:#f6f2e7;--soft:#c9d5f2;--line:rgba(246,242,231,.32);--coral:#ff5a3c;--coral2:#ff7d63;--onc:#0b1f4f}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-family:Fraunces,Georgia,"Times New Roman",serif;font-weight:600;line-height:1.05;margin:0;letter-spacing:-.01em}
+h1{font-size:clamp(36px,5vw,52px)}
+h2{font-size:clamp(28px,3.4vw,38px);margin-bottom:16px}
+h3{font-size:17px;margin:0 0 8px}
+p{margin:0 0 12px;max-width:66ch}
+header .wrap{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 24px}
+header p{color:var(--soft);margin:0;flex:1 1 320px}
+a{color:var(--ink)}
+button,select,input{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:44px;min-width:44px;padding:0 14px;border:1px solid var(--line);background:transparent;border-radius:6px;cursor:pointer;transition:background .12s}
+button:hover{background:rgba(246,242,231,.1)}
+button:active{background:rgba(246,242,231,.2);transform:translateY(1px)}
+button:disabled{opacity:.45;cursor:not-allowed;background:transparent;transform:none}
+button[aria-pressed=true]{background:var(--ink);color:var(--onc);border-color:var(--ink)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+select{min-height:44px;padding:0 10px;background:var(--deep);border:1px solid var(--line);border-radius:6px;cursor:pointer}
+input[type=text]{min-height:44px;padding:0 10px;background:var(--deep);border:1px solid var(--line);border-radius:6px;width:100%;font-family:ui-monospace,Consolas,monospace;font-size:15px}
+input[type=range]{width:100%;accent-color:var(--coral);cursor:pointer;min-height:44px}
+label{display:block;font-size:14px;color:var(--soft);margin-bottom:2px}
+main.stage{display:grid;gap:clamp(16px,3vw,40px);grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){main.stage{grid-template-columns:minmax(0,1.25fr) minmax(320px,1fr);align-items:start}}
+.plate{position:relative;aspect-ratio:1;width:100%;max-width:min(100%,82vh);margin:0 auto;border-radius:50%;background:radial-gradient(circle at 50% 46%,#1c47a6,#0e2a6a 72%)}
+canvas{display:block;width:100%;height:100%;cursor:pointer;border-radius:50%}
+.transport{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:16px}
+.transport .grow{flex:1 1 160px}
+#play{background:var(--coral);color:var(--onc);border-color:var(--coral);font-weight:700;min-width:112px}
+#play:hover{background:var(--coral2)}
+.panel{display:grid;gap:18px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.presets{display:flex;flex-wrap:wrap;gap:8px}
+.rings{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.ring{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px;border-radius:8px;border:1px solid transparent}
+.ring.on{background:rgba(246,242,231,.08);border-color:var(--line)}
+.pick{flex:0 0 auto;font-weight:600}
+.end{display:inline-flex;gap:6px;margin-left:auto}
+.ctl{display:inline-flex;align-items:center;gap:4px}
+.ctl span{font-size:14px;color:var(--soft);margin-right:2px}
+.ctl output{min-width:3.2ch;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.empty{padding:14px;border:1px dashed var(--line);border-radius:8px;color:var(--soft)}
+.share{display:flex;gap:8px;flex-wrap:wrap}
+.share input{flex:1 1 220px}
+.msg{min-height:1.55em;font-size:14px;color:var(--soft);margin:6px 0 0}
+.err{background:var(--ink);color:var(--onc);padding:10px 14px;border-radius:6px;margin-top:12px}
+.err[hidden]{display:none}
+.explain{background:var(--deep)}
+.cols{display:grid;gap:24px 48px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.live{font-size:clamp(20px,2.4vw,26px);font-family:Fraunces,Georgia,serif;line-height:1.3;max-width:none}
+.live b{color:var(--ink);font-weight:600;border-bottom:2px solid var(--coral)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0}
+dt{font-weight:700;white-space:nowrap}
+dd{margin:0;color:var(--soft)}
+kbd{font:inherit;font-size:14px;border:1px solid var(--line);border-radius:4px;padding:1px 6px}
+footer{color:var(--soft);font-size:14px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(max-width:520px){.transport .grow,.share input{flex-basis:100%}}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <h1>Orrery</h1>
+    <p>A polyrhythm instrument. Every planet laps the sun a whole number of times per cycle and sounds its note each time it crosses the meridian line at the top.</p>
+  </div>
+</header>
+
+<main class="band stage wrap" id="main">
+  <section aria-label="Instrument">
+    <div class="plate">
+      <canvas id="plate" role="img" aria-label="Orbits of the planets"></canvas>
+    </div>
+    <div class="transport">
+      <button id="play" type="button">Play</button>
+      <button id="undo" type="button" disabled>Undo</button>
+      <button id="rand" type="button">Shuffle the sky</button>
+      <div class="grow">
+        <label for="period">Cycle length: <output id="periodOut">8 s</output></label>
+        <input id="period" type="range" min="3" max="40" step="1" value="8">
+      </div>
+      <div class="grow">
+        <label for="vol">Volume</label>
+        <input id="vol" type="range" min="0" max="1" step="0.01" value="0.7">
+      </div>
+    </div>
+    <div class="err" id="err" role="alert" hidden></div>
+  </section>
+
+  <section class="panel" aria-label="Controls">
+    <div>
+      <h3>Presets</h3>
+      <div class="presets" id="presets"></div>
+    </div>
+    <div class="row">
+      <div><label for="scale">Scale</label><select id="scale"></select></div>
+      <div><label for="root">Key</label><select id="root"></select></div>
+      <div><label for="voice">Voice</label><select id="voice"></select></div>
+    </div>
+    <div>
+      <h3>Rings, inner to outer</h3>
+      <ul class="rings" id="rings"></ul>
+      <button id="add" type="button" style="margin-top:8px">Add a ring</button>
+    </div>
+    <div>
+      <label for="code">Share code: copy it, or paste one and load it</label>
+      <div class="share">
+        <input id="code" type="text" spellcheck="false" autocomplete="off">
+        <button id="copy" type="button">Copy</button>
+        <button id="load" type="button">Load</button>
+      </div>
+      <p class="msg" id="msg" aria-live="polite"></p>
+    </div>
+  </section>
+</main>
+
+<section class="band explain" aria-labelledby="how">
+  <div class="wrap">
+    <h2 id="how">Why it falls back into line</h2>
+    <p class="live" id="live"></p>
+    <div class="cols" style="margin-top:28px">
+      <div>
+        <h3>Whole laps, shared cycle</h3>
+        <p>All rings share one cycle. A ring set to 5 beats laps the sun five times in that cycle, so it strikes five evenly spaced notes. Because every ring completes whole laps, all of them return to the meridian together when the cycle ends, and the pattern starts again.</p>
+        <p>Between those returns the strikes interleave. Three against four is the classic case: twelve slots per cycle, and the two rings only share the first.</p>
+      </div>
+      <div>
+        <h3>Where rings meet</h3>
+        <p>Two rings with <i>a</i> and <i>b</i> beats strike together gcd(<i>a</i>, <i>b</i>) times a cycle. Four against six meets twice. Neighbouring numbers such as 15 and 16 only meet at the top, which is why the Pendulum wave preset slowly unravels into a ripple and then gathers itself back up.</p>
+      </div>
+      <div>
+        <h3>Keyboard</h3>
+        <dl>
+          <dt><kbd>P</kbd></dt><dd>Play or pause</dd>
+          <dt><kbd>1</kbd> to <kbd>0</kbd></dt><dd>Select ring 1 to 10</dd>
+          <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>More or fewer beats</dd>
+          <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Lower or raise the note</dd>
+          <dt><kbd>M</kbd></dt><dd>Mute the selected ring</dd>
+          <dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>Undo</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap">Drawn on canvas. Every note is synthesized live in your browser with the Web Audio API; nothing is sampled.</div>
+</footer>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const NAMES = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const SCALES = {
+  pentatonic:{label:'Major pentatonic', s:[0,2,4,7,9]},
+  minor:{label:'Minor pentatonic', s:[0,3,5,7,10]},
+  dorian:{label:'Dorian', s:[0,2,3,5,7,9,10]},
+  lydian:{label:'Lydian', s:[0,2,4,6,7,9,11]},
+  hirajoshi:{label:'Hirajoshi', s:[0,2,3,7,8]},
+  whole:{label:'Whole tone', s:[0,2,4,6,8,10]}
+};
+const VOICES = {
+  bell:{label:'Bell', ratio:3.5, idx:2.2, dec:2.4, gain:.5},
+  wood:{label:'Wood', ratio:4, idx:1.3, dec:.45, gain:.85},
+  glass:{label:'Glass', ratio:1, idx:.35, dec:1.6, gain:.6}
+};
+const PRESETS = [
+  {name:'First light', code:'orrery1:8:pentatonic:0:bell:6.7,5.5,4.4,3.2,2.0'},
+  {name:'Three against four', code:'orrery1:3:pentatonic:2:wood:4.6,3.4,1.0'},
+  {name:'Seven over eight', code:'orrery1:7:minor:9:wood:8.7,7.5,2.2,1.0'},
+  {name:'Hirajoshi rain', code:'orrery1:12:hirajoshi:4:glass:13.11,11.9,7.7,5.4,3.2,2.0'},
+  {name:'Pendulum wave', code:'orrery1:40:lydian:7:glass:' + Array.from({length:10}, (_, i) => (24 - i) + '.' + (14 - i)).join(',')}
+];
+const MAX_RINGS = 10, MAX_N = 24;
+const INK = '#f6f2e7', CORAL = '#ff5a3c', DEEP = '#0b1f4f';
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+
+const S = {period:8, scale:'pentatonic', root:0, voice:'bell', vol:.7, rings:[], sel:0};
+const hist = [];
+let ctx = null, bus, master, delay;
+let playing = false, t0 = 0, pausedPhase = .37, H = 0, hits = [], dirty = true, lastPhase = 0;
+
+const span = () => SCALES[S.scale].s.length * 3;
+const semis = d => { const s = SCALES[S.scale].s, L = s.length; return s[d % L] + 12 * Math.floor(d / L); };
+const freq = d => 130.8128 * 2 ** ((S.root + semis(d)) / 12);
+const noteName = d => { const k = S.root + semis(d); return NAMES[k % 12] + (3 + Math.floor(k / 12)); };
+const gcd = (a, b) => b ? gcd(b, a % b) : a;
+
+function ser() {
+  return ['orrery1', S.period, S.scale, S.root, S.voice, S.rings.map(r => r.n + '.' + r.d + (r.m ? 'm' : '')).join(',')].join(':');
+}
+function parse(str) {
+  const p = String(str).trim().split(':');
+  if (p.length !== 6 || p[0] !== 'orrery1') throw new Error('That is not an Orrery share code. Codes start with orrery1.');
+  const period = +p[1], root = +p[3];
+  if (!Number.isInteger(period) || period < 3 || period > 40) throw new Error('Cycle length must be a whole number from 3 to 40.');
+  if (!SCALES[p[2]]) throw new Error('Unknown scale "' + p[2] + '".');
+  if (!Number.isInteger(root) || root < 0 || root > 11) throw new Error('Key must be a number from 0 to 11.');
+  if (!VOICES[p[4]]) throw new Error('Unknown voice "' + p[4] + '".');
+  const L = SCALES[p[2]].s.length * 3;
+  const rings = p[5] === '' ? [] : p[5].split(',').map(x => {
+    const m = /^(\d{1,2})\.(\d{1,2})(m?)$/.exec(x);
+    if (!m) throw new Error('Could not read the ring "' + x + '".');
+    const n = +m[1], d = +m[2];
+    if (n < 1 || n > MAX_N) throw new Error('Beats must be between 1 and ' + MAX_N + '.');
+    return {n, d: Math.min(d, L - 1), m: !!m[3]};
+  });
+  if (rings.length > MAX_RINGS) throw new Error('At most ' + MAX_RINGS + ' rings.');
+  return {period, scale:p[2], root, voice:p[4], rings};
+}
+function apply(o) {
+  Object.assign(S, {period:o.period, scale:o.scale, root:o.root, voice:o.voice, rings:o.rings});
+  S.sel = Math.max(0, Math.min(S.sel, S.rings.length - 1));
+  retime();
+  render();
+}
+function commit() {
+  hist.push(ser());
+  if (hist.length > 100) hist.shift();
+}
+function save() {
+  try { localStorage.setItem('orrery.v1', JSON.stringify({code: ser(), vol: S.vol})); } catch (e) {}
+}
+
+/* ---------- audio ---------- */
+function showErr(t) { const e = $('#err'); e.textContent = t; e.hidden = !t; }
+function initAudio() {
+  if (ctx) return true;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) { showErr('This browser does not support Web Audio, so the planets will move but stay silent.'); return false; }
+  ctx = new AC();
+  master = ctx.createGain(); master.gain.value = S.vol;
+  const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4;
+  bus = ctx.createGain();
+  delay = ctx.createDelay(2);
+  const fb = ctx.createGain(); fb.gain.value = .3;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
+  const wet = ctx.createGain(); wet.gain.value = .22;
+  bus.connect(comp);
+  bus.connect(delay); delay.connect(lp); lp.connect(fb); fb.connect(delay); lp.connect(wet); wet.connect(comp);
+  comp.connect(master); master.connect(ctx.destination);
+  setDelay();
+  return true;
+}
+function setDelay() { if (delay) delay.delayTime.setTargetAtTime(Math.min(1.2, S.period / 12), ctx.currentTime, .1); }
+function strike(r, i, t) {
+  const v = VOICES[S.voice], f = freq(r.d);
+  const o = ctx.createOscillator(), m = ctx.createOscillator(), mg = ctx.createGain(), g = ctx.createGain();
+  o.frequency.value = f; m.frequency.value = f * v.ratio;
+  mg.gain.setValueAtTime(f * v.idx, t);
+  mg.gain.exponentialRampToValueAtTime(f * .01 + .01, t + v.dec * .6);
+  m.connect(mg); mg.connect(o.frequency);
+  const amp = v.gain * .34 / Math.sqrt(Math.max(1, S.rings.length)) * Math.min(1, (330 / f) ** .35);
+  g.gain.setValueAtTime(.0001, t);
+  g.gain.exponentialRampToValueAtTime(amp, t + .004);
+  g.gain.exponentialRampToValueAtTime(.0001, t + v.dec);
+  o.connect(g);
+  if (ctx.createStereoPanner) {
+    const p = ctx.createStereoPanner();
+    p.pan.value = (i % 2 ? 1 : -1) * Math.min(.6, i * .09);
+    g.connect(p); p.connect(bus);
+  } else g.connect(bus);
+  o.start(t); m.start(t); o.stop(t + v.dec + .05); m.stop(t + v.dec + .05);
+}
+function retime() { for (const r of S.rings) r.h = null; dirty = true; }
+function tick() {
+  if (!playing) return;
+  const now = ctx.currentTime, end = now + .15;
+  S.rings.forEach((r, i) => {
+    if (r.h == null) r.h = Math.ceil((Math.max(H, now) - t0) * r.n / S.period - 1e-9);
+    for (;;) {
+      const t = t0 + r.h * S.period / r.n;
+      if (t >= end) break;
+      if (t > now - .02) {
+        if (!r.m) strike(r, i, t);
+        hits.push({r, t});
+      }
+      r.h++;
+    }
+  });
+  H = end;
+}
+let ticker;
+try {
+  ticker = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),25)'], {type:'text/javascript'})));
+  ticker.onmessage = tick;
+} catch (e) { setInterval(tick, 25); }
+
+const phase = () => playing ? (ctx.currentTime - t0) / S.period : pausedPhase;
+async function play() {
+  if (!initAudio()) return;
+  try { await ctx.resume(); } catch (e) { showErr('The browser blocked audio. Press Play again to retry.'); return; }
+  showErr('');
+  t0 = ctx.currentTime + .06 - pausedPhase * S.period;
+  H = ctx.currentTime;
+  retime();
+  playing = true;
+  $('#play').textContent = 'Pause';
+}
+function pause() {
+  pausedPhase = ((phase() % 1) + 1) % 1;
+  playing = false; hits = []; dirty = true;
+  $('#play').textContent = 'Play';
+}
+
+/* ---------- drawing ---------- */
+const cv = $('#plate'), g = cv.getContext('2d');
+let W = 0, DPR = 1;
+const sizer = new ResizeObserver(() => {
+  W = cv.clientWidth; DPR = Math.min(2, devicePixelRatio || 1);
+  cv.width = Math.round(W * DPR); cv.height = Math.round(W * DPR);
+  dirty = true;
+});
+sizer.observe(cv);
+
+function radii() {
+  const R = W / 2, k = S.rings.length, r0 = R * .2;
+  if (k === 1) return [R * .45];
+  const step = Math.min((R * .84 - r0) / Math.max(1, k - 1), R * .16);
+  return S.rings.map((_, i) => r0 + step * i);
+}
+function alpha(a) { g.globalAlpha = a; }
+
+function draw() {
+  const R = W / 2, ph = phase(), now = playing ? ctx.currentTime : 0, rad = radii();
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  g.clearRect(0, 0, W, W);
+  g.translate(R, R);
+  g.lineCap = 'round';
+
+  // engraved rim: degree ticks
+  g.strokeStyle = INK;
+  for (let k = 0; k < 120; k++) {
+    const a = k / 120 * Math.PI * 2, len = k % 10 === 0 ? R * .045 : k % 5 === 0 ? R * .028 : R * .014;
+    alpha(k % 10 === 0 ? .7 : .4); g.lineWidth = k % 10 === 0 ? 1.4 : 1;
+    g.beginPath(); g.moveTo(Math.cos(a) * R * .965, Math.sin(a) * R * .965);
+    g.lineTo(Math.cos(a) * (R * .965 - len), Math.sin(a) * (R * .965 - len)); g.stroke();
+  }
+  alpha(.5); g.lineWidth = 1;
+  g.beginPath(); g.arc(0, 0, R * .975, 0, Math.PI * 2); g.stroke();
+
+  // cycle progress
+  const frac = ((ph % 1) + 1) % 1;
+  alpha(.95); g.lineWidth = 2.5;
+  g.beginPath(); g.arc(0, 0, R * .9, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2); g.stroke();
+
+  // meridian: flashes coral when the whole sky realigns at the top of the cycle
+  const since = frac * S.period;
+  const conj = playing && S.rings.length > 1 && since < .6 && ph > .01;
+  g.setLineDash([3, 5]); alpha(conj ? 1 : .55); g.strokeStyle = conj ? CORAL : INK; g.lineWidth = conj ? 2 : 1;
+  g.beginPath(); g.moveTo(0, -R * .1); g.lineTo(0, -R * .94); g.stroke();
+  g.setLineDash([]); g.strokeStyle = INK;
+
+  // recent strikes per ring
+  hits = hits.filter(h => now - h.t < .9);
+  const flash = new Map();
+  for (const h of hits) if (now >= h.t) flash.set(h.r, Math.max(flash.get(h.r) || 0, 1 - (now - h.t) / .9));
+
+  const pts = [];
+  S.rings.forEach((r, i) => {
+    const rr = rad[i], a = -Math.PI / 2 + ((r.n * ph) % 1) * Math.PI * 2, f = flash.get(r) || 0, on = i === S.sel;
+    alpha(on ? .85 : .26 + f * .5); g.lineWidth = on ? 1.6 : 1;
+    if (r.m) g.setLineDash([2, 6]);
+    g.beginPath(); g.arc(0, 0, rr, 0, Math.PI * 2); g.stroke();
+    g.setLineDash([]);
+    // trail
+    if (playing && !reduce.matches) {
+      const len = Math.min(.9, .35 + r.n * .02);
+      for (let s = 0; s < 12; s++) {
+        alpha((s + 1) / 12 * .55); g.lineWidth = 2.4;
+        g.beginPath(); g.arc(0, 0, rr, a - len * (1 - s / 12), a - len * (1 - (s + 1) / 12)); g.stroke();
+      }
+    }
+    pts.push([Math.cos(a) * rr, Math.sin(a) * rr, a, f, r, on]);
+    // beat count, labelled in place beside the meridian
+    if (rad.length < 2 || rad[1] - rad[0] >= 15) {
+      alpha(on ? 1 : .8); g.fillStyle = INK;
+      g.font = (on ? '700 ' : '600 ') + '13px Figtree, system-ui, sans-serif';
+      g.textBaseline = 'middle';
+      g.fillText(r.n, 7, -rr);
+    }
+  });
+
+  // constellation line through the planets
+  if (pts.length > 1) {
+    alpha(.3); g.lineWidth = 1;
+    g.beginPath(); pts.forEach(([x, y], k) => k ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke();
+  }
+
+  // sun
+  alpha(1); g.fillStyle = INK;
+  g.beginPath(); g.arc(0, 0, R * .07, 0, Math.PI * 2); g.fill();
+  alpha(.6); g.lineWidth = 1.2;
+  for (let k = 0; k < 16; k++) {
+    const a = k / 16 * Math.PI * 2, r1 = R * .095, r2 = R * (k % 2 ? .12 : .14);
+    g.beginPath(); g.moveTo(Math.cos(a) * r1, Math.sin(a) * r1); g.lineTo(Math.cos(a) * r2, Math.sin(a) * r2); g.stroke();
+  }
+
+  // planets: lit from the sun, shadowed on the far side
+  const pr = Math.max(4.5, Math.min(11, R * .03));
+  for (const [x, y, a, f, r, on] of pts) {
+    const size = pr * (on ? 1.3 : 1);
+    if (f > 0 && !reduce.matches) {
+      alpha(f * .9); g.strokeStyle = CORAL; g.lineWidth = 2;
+      g.beginPath(); g.arc(x, y, size + (1 - f) * 26, 0, Math.PI * 2); g.stroke();
+      g.strokeStyle = INK;
+    }
+    alpha(r.m ? .55 : 1); g.fillStyle = f > .55 ? CORAL : INK;
+    g.beginPath(); g.arc(x, y, size, 0, Math.PI * 2); g.fill();
+    g.save(); g.clip();
+    alpha(.55); g.fillStyle = DEEP;
+    g.beginPath(); g.arc(x + Math.cos(a) * size * .75, y + Math.sin(a) * size * .75, size, 0, Math.PI * 2); g.fill();
+    g.restore();
+  }
+  alpha(1);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+function loop() {
+  if (playing || dirty) { if (W) draw(); dirty = false; }
+  if (playing) {
+    const p = phase();
+    if (Math.floor(p) !== Math.floor(lastPhase)) stats();
+    lastPhase = p;
+  }
+  requestAnimationFrame(loop);
+}
+
+cv.addEventListener('click', e => {
+  const b = cv.getBoundingClientRect(), x = e.clientX - b.left - b.width / 2, y = e.clientY - b.top - b.height / 2;
+  const d = Math.hypot(x, y), rad = radii();
+  let best = -1, bd = Infinity;
+  rad.forEach((r, i) => { if (Math.abs(r - d) < bd) { bd = Math.abs(r - d); best = i; } });
+  if (best >= 0 && bd < W * .06) { S.sel = best; render(); }
+});
+
+/* ---------- panel ---------- */
+$('#scale').innerHTML = Object.entries(SCALES).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('');
+$('#root').innerHTML = NAMES.map((n, i) => `<option value="${i}">${n}</option>`).join('');
+$('#voice').innerHTML = Object.entries(VOICES).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('');
+$('#presets').innerHTML = PRESETS.map((p, i) => `<button type="button" data-p="${i}">${p.name}</button>`).join('');
+
+function render() {
+  const L = span();
+  $('#rings').innerHTML = S.rings.length ? S.rings.map((r, i) => `<li class="ring${i === S.sel ? ' on' : ''}">
+    <button type="button" class="pick" data-a="sel" data-i="${i}" aria-pressed="${i === S.sel}">Ring ${i + 1}</button>
+    <span class="ctl"><span>Beats</span>
+      <button type="button" data-a="n-" data-i="${i}" aria-label="Fewer beats on ring ${i + 1}"${r.n <= 1 ? ' disabled' : ''}>−</button>
+      <output aria-label="Ring ${i + 1} beats">${r.n}</output>
+      <button type="button" data-a="n+" data-i="${i}" aria-label="More beats on ring ${i + 1}"${r.n >= MAX_N ? ' disabled' : ''}>+</button></span>
+    <span class="ctl"><span>Note</span>
+      <button type="button" data-a="d-" data-i="${i}" aria-label="Lower note on ring ${i + 1}"${r.d <= 0 ? ' disabled' : ''}>−</button>
+      <output aria-label="Ring ${i + 1} note">${noteName(r.d)}</output>
+      <button type="button" data-a="d+" data-i="${i}" aria-label="Higher note on ring ${i + 1}"${r.d >= L - 1 ? ' disabled' : ''}>+</button></span>
+    <span class="end"><button type="button" data-a="m" data-i="${i}" aria-pressed="${r.m}" aria-label="Mute ring ${i + 1}">${r.m ? 'Muted' : 'Mute'}</button>
+    <button type="button" data-a="x" data-i="${i}" aria-label="Remove ring ${i + 1}">×</button></span>
+  </li>`).join('') : '<li class="empty">The sky is empty. Add a ring, or pick a preset, then press Play.</li>';
+  $('#scale').value = S.scale; $('#root').value = S.root; $('#voice').value = S.voice;
+  $('#period').value = S.period; $('#periodOut').textContent = S.period + ' s';
+  $('#vol').value = S.vol;
+  if (document.activeElement !== $('#code')) $('#code').value = ser();
+  $('#undo').disabled = !hist.length;
+  $('#add').disabled = S.rings.length >= MAX_RINGS;
+  $('#add').textContent = S.rings.length >= MAX_RINGS ? 'Ten rings is the limit' : 'Add a ring';
+  cv.setAttribute('aria-label', S.rings.length ? 'Orbits: ' + S.rings.map((r, i) => `ring ${i + 1}, ${r.n} beats on ${noteName(r.d)}${r.m ? ', muted' : ''}`).join('; ') : 'An empty sky with only the sun');
+  stats();
+  save();
+  dirty = true;
+}
+
+function stats() {
+  const live = S.rings.filter(r => !r.m);
+  const el = $('#live');
+  if (!live.length) { el.textContent = 'Nothing is sounding right now. Add a ring or unmute one to hear the pattern.'; return; }
+  const set = new Set(); let total = 0;
+  for (const r of live) for (let k = 0; k < r.n; k++) { const q = gcd(k, r.n); set.add(k / q + '/' + r.n / q); total++; }
+  const fr = [...set].map(s => { const [a, b] = s.split('/'); return a / b; }).sort((a, b) => a - b);
+  let gap = 1;
+  fr.forEach((v, k) => { gap = Math.min(gap, (fr[k + 1] ?? 1 + fr[0]) - v); });
+  const sec = gap * S.period;
+  let txt = `Right now the sky plays <b>${total} note${total === 1 ? '' : 's'}</b> every ${S.period} s cycle, landing on ${fr.length} distinct moment${fr.length === 1 ? '' : 's'}`;
+  txt += fr.length > 1 ? `, the closest two only ${sec < 1 ? Math.round(sec * 1000) + ' ms' : sec.toFixed(2) + ' s'} apart.` : '.';
+  if (live.length > 1) {
+    const [a, b] = live, c = gcd(a.n, b.n);
+    txt += ` The first two sounding rings, ${a.n} and ${b.n} beats, strike together ${c === 1 ? 'once' : c + ' times'} per cycle.`;
+  }
+  el.innerHTML = txt;
+}
+
+function change(fn) { commit(); fn(); render(); }
+
+$('#rings').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const a = b.dataset.a, i = +b.dataset.i, r = S.rings[i], L = span();
+  if (a === 'sel') { S.sel = i; render(); }
+  else if (a === 'n-') change(() => { r.n = Math.max(1, r.n - 1); r.h = null; S.sel = i; });
+  else if (a === 'n+') change(() => { r.n = Math.min(MAX_N, r.n + 1); r.h = null; S.sel = i; });
+  else if (a === 'd-') change(() => { r.d = Math.max(0, r.d - 1); S.sel = i; });
+  else if (a === 'd+') change(() => { r.d = Math.min(L - 1, r.d + 1); S.sel = i; });
+  else if (a === 'm') change(() => { r.m = !r.m; S.sel = i; });
+  else if (a === 'x') change(() => { S.rings.splice(i, 1); S.sel = Math.max(0, Math.min(S.sel, S.rings.length - 1)); });
+  const back = $(`#rings [data-a="${a}"][data-i="${a === 'x' ? Math.min(i, S.rings.length - 1) : i}"]`)
+    || $(`#rings [data-a="sel"][data-i="${Math.min(i, S.rings.length - 1)}"]`) || $('#add');
+  if (back && !back.disabled) back.focus(); else $(`#rings [data-a="sel"][data-i="${i}"]`)?.focus();
+});
+
+$('#add').addEventListener('click', () => change(() => {
+  const used = new Set(S.rings.map(r => r.n));
+  let n = 1; while (used.has(n) && n < MAX_N) n++;
+  S.rings.push({n, d: 0, m: false});
+  S.sel = S.rings.length - 1;
+}));
+$('#presets').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const p = PRESETS[+b.dataset.p];
+  commit(); S.sel = 0; apply(parse(p.code)); setDelay();
+  flashMsg(`Loaded ${p.name}.`);
+});
+$('#rand').addEventListener('click', () => {
+  commit();
+  const keys = Object.keys(SCALES), sc = keys[Math.floor(Math.random() * keys.length)], L = SCALES[sc].s.length * 3;
+  const k = 3 + Math.floor(Math.random() * 4), pool = Array.from({length:12}, (_, i) => i + 2);
+  const ns = pool.sort(() => Math.random() - .5).slice(0, k).sort((a, b) => b - a);
+  const ds = Array.from({length:k}, () => Math.floor(Math.random() * (L - 3))).sort((a, b) => b - a);
+  S.sel = 0;
+  apply({period:[6, 8, 10, 12][Math.floor(Math.random() * 4)], scale:sc, root:Math.floor(Math.random() * 12),
+    voice:Object.keys(VOICES)[Math.floor(Math.random() * 3)], rings:ns.map((n, i) => ({n, d:ds[i], m:false}))});
+  setDelay();
+});
+$('#scale').addEventListener('change', e => change(() => { S.scale = e.target.value; const L = span(); S.rings.forEach(r => r.d = Math.min(r.d, L - 1)); }));
+$('#root').addEventListener('change', e => change(() => { S.root = +e.target.value; }));
+$('#voice').addEventListener('change', e => change(() => { S.voice = e.target.value; }));
+$('#period').addEventListener('input', e => {
+  const np = +e.target.value;
+  if (playing) { const p = phase(); t0 = ctx.currentTime - p * np; }
+  S.period = np; retime(); setDelay();
+  $('#periodOut').textContent = np + ' s';
+  if (document.activeElement !== $('#code')) $('#code').value = ser();
+  stats(); save();
+});
+$('#period').addEventListener('change', () => { $('#undo').disabled = !hist.length; });
+$('#period').addEventListener('pointerdown', commit);
+$('#period').addEventListener('keydown', e => { if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End' || e.key.startsWith('Page')) commit(); });
+$('#vol').addEventListener('input', e => {
+  S.vol = +e.target.value;
+  if (master) master.gain.setTargetAtTime(S.vol, ctx.currentTime, .03);
+  save();
+});
+$('#play').addEventListener('click', () => playing ? pause() : play());
+function undo() {
+  if (!hist.length) return;
+  apply(parse(hist.pop())); setDelay();
+  flashMsg('Undone.');
+}
+$('#undo').addEventListener('click', undo);
+
+let msgT;
+function flashMsg(t) { const m = $('#msg'); m.textContent = t; clearTimeout(msgT); msgT = setTimeout(() => m.textContent = '', 3500); }
+$('#copy').addEventListener('click', async () => {
+  const c = $('#code'); c.value = ser();
+  try { await navigator.clipboard.writeText(c.value); flashMsg('Copied. Paste it anywhere and load it back here later.'); }
+  catch (e) { c.focus(); c.select(); flashMsg('Your browser blocked copying. The code is selected: press Ctrl+C.'); }
+});
+$('#load').addEventListener('click', () => {
+  try { const o = parse($('#code').value); commit(); S.sel = 0; apply(o); setDelay(); flashMsg('Loaded the sky from that code.'); }
+  catch (e) { flashMsg(e.message); }
+});
+$('#code').addEventListener('keydown', e => { if (e.key === 'Enter') $('#load').click(); });
+
+document.addEventListener('keydown', e => {
+  const t = e.target, tag = t.tagName;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && tag !== 'INPUT') { e.preventDefault(); undo(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey || tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+  const r = S.rings[S.sel], L = span();
+  const k = e.key;
+  if (k === 'p' || k === 'P') { playing ? pause() : play(); }
+  else if (/^[0-9]$/.test(k)) { const i = k === '0' ? 9 : +k - 1; if (S.rings[i]) { S.sel = i; render(); } }
+  else if (!r) return;
+  else if (k === 'ArrowUp' && r.n < MAX_N) change(() => { r.n++; r.h = null; });
+  else if (k === 'ArrowDown' && r.n > 1) change(() => { r.n--; r.h = null; });
+  else if (k === 'ArrowRight' && r.d < L - 1) change(() => { r.d++; });
+  else if (k === 'ArrowLeft' && r.d > 0) change(() => { r.d--; });
+  else if (k === 'm' || k === 'M') change(() => { r.m = !r.m; });
+  else return;
+  if (k.startsWith('Arrow')) e.preventDefault();
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) H = Math.max(H, ctx ? ctx.currentTime : 0); });
+
+function start(data) {
+  let code = data && data.code, vol = data && data.vol;
+  if (!code) try { const s = JSON.parse(localStorage.getItem('orrery.v1') || 'null'); if (s) { code = s.code; vol = s.vol; } } catch (e) {}
+  let o;
+  try { o = parse(code || PRESETS[0].code); } catch (e) { o = parse(PRESETS[0].code); }
+  if (typeof vol === 'number' && vol >= 0 && vol <= 1) S.vol = vol;
+  apply(o);
+  requestAnimationFrame(loop);
+}
+window.claude?.hot?.snapshot?.(() => ({code: ser(), vol: S.vol}));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
